@@ -1,24 +1,31 @@
 from flask import Flask, request, jsonify
-import anthropic
+import requests
+import os
 
 app = Flask(__name__)
-client = anthropic.Anthropic(api_key="BURAYA_API_KEY")
 
-SYSTEM_PROMPT = """Sen Steal a Brainrot oyununun kod çözücüsüsün..."""
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
 
 @app.route('/ask', methods=['POST'])
 def ask():
     data = request.json
     riddle = data.get('riddle', '')
     
-    message = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=100,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": riddle}]
+    response = requests.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+            "Content-Type": "application/json"
+        },
+        json={
+            "model": "meta-llama/llama-3.1-8b-instruct:free",
+            "messages": [{"role": "user", "content": riddle}]
+        }
     )
     
-    return jsonify({"answer": message.content[0].text})
+    result = response.json()
+    answer = result['choices'][0]['message']['content']
+    return jsonify({"answer": answer})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=10000)
